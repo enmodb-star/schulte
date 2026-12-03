@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="mobile-web-app-capable" content="yes">
+<style>body{margin:0}</style>
+<title>جدول شولت</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap">
+<style>
+/* layout: single column - timer and target, square grid, options below */
+:root{--bg:#eef2f4;--fg:#14232b;--muted:#546873;--cell:#fff;--line:#c5d2d8;--accent:#0b6e6e;--on:#fff;--bad:#c2413b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f181d;--fg:#e6eef1;--muted:#97abb5;--cell:#19262d;--line:#30434d;--accent:#4cc4bd;--on:#08201f;--bad:#ef7a72;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f181d;--fg:#e6eef1;--muted:#97abb5;--cell:#19262d;--line:#30434d;--accent:#4cc4bd;--on:#08201f;--bad:#ef7a72;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl}
+main{max-width:430px;margin:auto;padding-block:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
+h1{font-size:22px;margin:0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;font-variant-numeric:tabular-nums}
+.stats span{display:block;color:var(--muted);font-size:12px}.stats b{font-size:24px}
+#grid{display:grid;gap:5px;aspect-ratio:1;direction:ltr}
+button{font:inherit;color:var(--fg);background:var(--cell);border:1px solid var(--line);border-radius:6px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--accent)}
+#grid button{font-size:clamp(18px,7vw,30px);font-weight:600;padding:0;min-width:0;min-height:0}
+#grid button.bad{background:var(--bad);color:var(--on)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row button{padding:8px 14px;flex:1}
+.row button[aria-pressed="true"],#new{background:var(--accent);color:var(--on);border-color:var(--accent)}
+#new{padding:12px;font-weight:800}
+label{display:flex;gap:8px;align-items:center}
+p{margin:0;color:var(--muted);min-height:1.7em;text-align:center}
+</style>
+</head>
+<body>
+<main>
+<h1>جدول شولت</h1>
+<div class="stats"><div><span>عدد بعدی</span><b id="next"></b></div><div><span>زمان (ثانیه)</span><b id="time"></b></div><div><span>رکورد</span><b id="best"></b></div></div>
+<div id="grid"></div>
+<p id="msg" aria-live="polite"></p>
+<button id="new">جدول جدید</button>
+<div class="row" id="sizes"></div>
+<label><input type="checkbox" id="move"> بعد از هر انتخاب درست، جای عددها عوض شود</label>
+<label><input type="checkbox" id="auto"> هر دور اندازه و رنگ تصادفی باشد</label>
+</main>
+<script>
+const $=id=>document.getElementById(id), fa=(n,d=0)=>n.toLocaleString('fa-IR',{minimumFractionDigits:d,maximumFractionDigits:d,useGrouping:false});
+let size=5,next=1,start=0,timer=0,nums=[];
+const key=()=>'schulte-'+size+($('move').checked?'-m':'');
+const getBest=()=>{try{return +localStorage.getItem(key())||0}catch(e){return 0}};
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function draw(){const g=$('grid');g.style.gridTemplate=`repeat(${size},1fr)/repeat(${size},1fr)`;g.replaceChildren(...nums.map(n=>{const b=document.createElement('button');b.textContent=fa(n);b.onclick=()=>tap(n,b);return b}))}
+function newGame(){
+  clearInterval(timer);start=0;next=1;
+  if($('auto').checked){size=3+Math.floor(Math.random()*4);const h=Math.floor(Math.random()*360);$('grid').style.filter='';[...$('sizes').children].forEach(()=>0);$('grid').dataset.h=h}else delete $('grid').dataset.h;
+  nums=shuffle(Array.from({length:size*size},(_,i)=>i+1));draw();tint();
+  $('next').textContent=fa(1);$('time').textContent=fa(0,1);const b=getBest();$('best').textContent=b?fa(b,1):'—';
+  $('msg').textContent='با زدن عدد ۱ زمان شروع می‌شود.';
+  [...$('sizes').children].forEach(x=>x.setAttribute('aria-pressed',+x.dataset.s===size));
+}
+function tint(){const h=$('grid').dataset.h;[...$('grid').children].forEach(b=>b.style.borderColor=h?`hsl(${h} 60% 50%)`:'');[...$('grid').children].forEach(b=>b.style.borderWidth=h?'2px':'')}
+function tap(n,b){
+  if(next>size*size)return;
+  if(n!==next){b.classList.add('bad');setTimeout(()=>b.classList.remove('bad'),250);return}
+  if(next===1){start=performance.now();timer=setInterval(()=>$('time').textContent=fa((performance.now()-start)/1000,1),100);$('msg').textContent=''}
+  next++;
+  if(next>size*size){
+    clearInterval(timer);const t=(performance.now()-start)/1000,old=getBest();$('time').textContent=fa(t,1);$('next').textContent='✓';
+    if(!old||t<old){try{localStorage.setItem(key(),t)}catch(e){}$('best').textContent=fa(t,1);$('msg').textContent='تمام شد. رکورد جدید!'}else $('msg').textContent='تمام شد.';
+    return;
+  }
+  $('next').textContent=fa(next);
+  if($('move').checked){shuffle(nums);draw();tint()}
+}
+[3,4,5,6].forEach(s=>{const b=document.createElement('button');b.dataset.s=s;b.textContent=fa(s)+'×'+fa(s);b.onclick=()=>{size=s;$('auto').checked=false;newGame()};$('sizes').append(b)});
+$('new').onclick=$('move').onchange=$('auto').onchange=newGame;
+newGame();
+</script>
+</body>
+</html>
